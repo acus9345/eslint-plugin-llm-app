@@ -60,6 +60,13 @@ tester.run("no-unbounded-retry", rules["no-unbounded-retry"]!, {
     `while (true) { if (attempt++ > 3) break; try { await call(); break; } catch {} }`,
     `while (true) { const job = await poll(); if (job.done) break; await sleep(500); }`,
     `async function f() { while (true) { try { await call(); } catch (e) { console.error(e); return; } } }`,
+    // Something outside the try block changes what the loop tests.
+    `let retries = 5; while (retries) { try { await call(); break; } catch { retries--; } }`,
+    `for (let left = 5; left; left--) { try { await call(); break; } catch {} }`,
+    `while (!done) { try { await call(); done = true; } catch { if (++n > 5) done = true; } }`,
+    `while (!this.stopped) { try { await call(); } catch { this.stopped = ++n > 5; } }`,
+    `while (node) { try { visit(node); } catch (e) { log(e); } node = node.next; }`,
+    `while (queue.length) { const job = queue.shift(); try { await run(job); } catch (e) { log(e); } }`,
     `outer: while (true) { for (const x of xs) { try { await call(x); } catch { break outer; } } }`,
   ],
   invalid: [
@@ -67,6 +74,8 @@ tester.run("no-unbounded-retry", rules["no-unbounded-retry"]!, {
     { code: `async function f() { for (;;) { try { const r = await fetch(url); return r; } catch {} } }`, errors: [{ messageId: "unbounded" }] },
     { code: `let done = false; while (!done) { try { await call(); done = true; } catch (e) { log(e); } }`, errors: [{ messageId: "unbounded" }] },
     { code: `do { try { await call(); break; } catch { continue; } } while (true)`, errors: [{ messageId: "unbounded" }] },
+    { code: `while (!done) { done = false; try { await call(); done = true; } catch {} }`, errors: [{ messageId: "unbounded" }] },
+    { code: `while (queue.length) { try { await run(queue[0]); queue.shift(); } catch { queue.sort(); } }`, errors: [{ messageId: "unbounded" }] },
     // A break inside a nested loop doesn't end the retry loop.
     { code: `while (true) { try { await call(); break; } catch { for (const h of hooks) { if (h()) break; } } }`, errors: [{ messageId: "unbounded" }] },
   ],
@@ -103,6 +112,7 @@ tester.run("no-unconsumed-stream", rules["no-unconsumed-stream"]!, {
     `async function f() { return client.messages.stream({ model: "m", max_tokens: 1, messages }); }`,
     `const s = client.messages.stream({ model: "m", max_tokens: 1, messages }); await s.finalMessage();`,
     `await openai.chat.completions.create({ model: "m", messages })`,
+    `export const stream = await openai.chat.completions.create({ model: "m", messages, stream: true });`,
     `res.send(await openai.chat.completions.create({ model: "m", messages, stream: true }))`,
   ],
   invalid: [

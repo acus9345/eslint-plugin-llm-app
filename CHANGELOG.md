@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `no-unbounded-retry` no longer reports a loop whose condition changes outside the `try` block: `while (retries)` with `retries--` in the `catch`, a flag set after too many failures, `node = node.next`, or `while (queue.length)` with `queue.shift()` before the `try`.
+- `no-unconsumed-stream` no longer reports `export const stream = ...`, which another file reads.
+
 ## [0.1.0] - 2026-10-29
 
 ### Added

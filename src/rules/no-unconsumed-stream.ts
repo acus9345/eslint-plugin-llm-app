@@ -52,6 +52,9 @@ const rule: Rule.RuleModule = {
           return;
         }
         if (parent.type === "VariableDeclarator" && parent.init === child && parent.id.type === "Identifier") {
+          const declaration = parentOf(parent);
+          // `export const stream = ...` is read in another file.
+          if (declaration && parentOf(declaration)?.type === "ExportNamedDeclaration") return;
           const [variable] = context.sourceCode.getDeclaredVariables(parent);
           if (variable && !variable.references.some((ref) => ref.isRead())) {
             context.report({ node: parent.id, messageId: "unused", data: { name: parent.id.name } });

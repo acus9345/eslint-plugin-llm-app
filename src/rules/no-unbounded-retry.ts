@@ -20,6 +20,43 @@ function isUnbounded(test: ESTree.Expression | null | undefined): boolean {
   }
 }
 
+/**
+ * Whether `root` changes what the loop tests, outside `skip`: `retries--`, `done = true`, `node = node.next`,
+ * or `queue.shift()` when the test is `queue.length`. Setting the flag to a value that keeps the loop going doesn't count.
+ */
+function changesTest(root: ESTree.Node, skip: Set<ESTree.Node>, test: ESTree.Expression): boolean {
+  let tested: ESTree.Node = test;
+  let runsWhile = true;
+  while (tested.type === "UnaryExpression") {
+    tested = tested.argument;
+    runsWhile = !runsWhile;
+  }
+  if (tested.type !== "Identifier" && tested.type !== "MemberExpression") return false;
+  const path = memberPath(tested);
+  if (path.includes("[]") || path.includes("()")) return false;
+  const last = path[path.length - 1];
+  const collection = path.length > 1 && (last === "length" || last === "size") ? path.slice(0, -1).join(".") : undefined;
+  const isTested = (node: ESTree.Node) => memberPath(node).join(".") === path.join(".");
+
+  let found = false;
+  walk(root, (n) => {
+    if (found || skip.has(n) || FUNCTION_TYPES.has(n.type)) return false;
+    if (n.type === "UpdateExpression") found = isTested(n.argument);
+    else if (n.type === "AssignmentExpression") {
+      const keepsGoing = n.operator === "=" && n.right.type === "Literal" && Boolean(n.right.value) === runsWhile;
+      found = !keepsGoing && isTested(n.left);
+    } else if (n.type === "CallExpression" && collection !== undefined) {
+      const callee = memberPath(n.callee);
+      found = REMOVES.has(callee[callee.length - 1] ?? "") && callee.slice(0, -1).join(".") === collection;
+    }
+    return !found;
+  });
+  return found;
+}
+
+/** Methods that make an array, Set or Map smaller. */
+const REMOVES = new Set(["shift", "pop", "splice", "delete", "clear"]);
+
 const LOOP_TYPES = new Set(["WhileStatement", "DoWhileStatement", "ForStatement", "ForInStatement", "ForOfStatement"]);
 
 /** Whether `root` has a `throw`, `return`, `break` out of the loop, or `process.exit()`, outside `skip`. */
@@ -81,7 +118,10 @@ const rule: Rule.RuleModule = {
       // Exits inside the try block are the success path. Anywhere else is a limit.
       const parent = (loop as Rule.Node).parent as ESTree.Node | undefined;
       const label = parent?.type === "LabeledStatement" ? parent.label.name : undefined;
-      if (hasExit(loop.body, new Set(retrying.map((t) => t.block)), label)) return;
+      const skip = new Set<ESTree.Node>(retrying.map((t) => t.block));
+      if (hasExit(loop.body, skip, label)) return;
+      const update = loop.type === "ForStatement" ? loop.update : undefined;
+      if (loop.test && [loop.body, update].some((part) => part && changesTest(part, skip, loop.test!))) return;
       context.report({ node: loop, loc: loop.loc ? { start: loop.loc.start, end: loop.body.loc!.start } : undefined, messageId: "unbounded" } as Rule.ReportDescriptor);
     }
     return { WhileStatement: check, DoWhileStatement: check, ForStatement: check };
