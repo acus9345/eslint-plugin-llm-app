@@ -1,6 +1,6 @@
 {
   "name": "eslint-plugin-llm-app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ESLint rules for common LLM-app mistakes: calls with no token limit or timeout, retry loops that never stop, hardcoded API keys, unread streams and JSON.parse on raw model output.",
   "keywords": [
     "eslint",

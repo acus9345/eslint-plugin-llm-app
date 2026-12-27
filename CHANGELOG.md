@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-27
 
 ### Fixed
 
@@ -22,4 +22,5 @@ All notable changes to this project are documented here. This project follows [S
 - `recommended` and `strict` flat configs.
 - Support for the Anthropic, OpenAI and Google GenAI SDKs and the Vercel AI SDK.
 
+[0.1.1]: https://github.com/acus9345/eslint-plugin-llm-app/releases/tag/v0.1.1
 [0.1.0]: https://github.com/acus9345/eslint-plugin-llm-app/releases/tag/v0.1.0
